@@ -76,7 +76,7 @@ class _OrderItemsStepState extends State<OrderItemsStep> {
                           category,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: 14,
                           ),
                         ),
                         children: menus.map((menu) {
@@ -131,7 +131,7 @@ class _OrderItemsStepState extends State<OrderItemsStep> {
         : 0;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: ListTile(
         title: Text(menu.name),
         subtitle: Text(menu.formattedPrice),

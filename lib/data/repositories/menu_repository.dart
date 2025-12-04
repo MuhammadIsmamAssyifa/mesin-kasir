@@ -4,6 +4,23 @@ import 'package:ikan_bakar_pos/data/models/menu_model.dart';
 class MenuRepository {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
 
+  Future<void> addMenu(Menu menu) async {
+    await _dbHelper.insert('menu', menu.toMap());
+  }
+
+  Future<void> updateMenu(Menu menu) async {
+    await _dbHelper.update(
+      'menu',
+      menu.toMap(),
+      where: 'id = ?',
+      whereArgs: [menu.id],
+    );
+  }
+
+  Future<void> deleteMenu(String menuId) async {
+    await _dbHelper.delete('menu', where: 'id = ?', whereArgs: [menuId]);
+  }
+
   Future<List<Menu>> getAllMenus() async {
     final db = await _dbHelper.database;
     final maps = await db.query(
