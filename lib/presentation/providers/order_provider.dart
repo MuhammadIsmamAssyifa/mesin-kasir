@@ -126,4 +126,53 @@ class OrderProvider with ChangeNotifier {
 
     return order;
   }
+
+  Future<List<Order>> getActiveOrders() async {
+    return await _orderRepository.getActiveOrders();
+  }
+
+  Future<Order?> getOrderById(String orderId) async {
+    return await _orderRepository.getOrderById(orderId);
+  }
+
+  Future<void> addItemToOrder({
+    required String orderId,
+    required String menuId,
+    required int quantity,
+    String? notes,
+  }) async {
+    await _orderRepository.addItemToOrder(
+      orderId: orderId,
+      menuId: menuId,
+      quantity: quantity,
+      notes: notes,
+    );
+    notifyListeners();
+  }
+
+  Future<void> removeOrderItem(String itemId) async {
+    await _orderRepository.removeOrderItem(itemId);
+    notifyListeners();
+  }
+
+  Future<List<Order>> getTodayOrders() async {
+    return await _orderRepository.getTodayOrders();
+  }
+
+  Future<void> completeOrderPayment({
+    required String orderId,
+    required String paymentMethod,
+    required double amountPaid,
+    double changeAmount = 0,
+    String? reference,
+  }) async {
+    await _orderRepository.completeOrderPayment(
+      orderId: orderId,
+      paymentMethod: paymentMethod,
+      amountPaid: amountPaid,
+      changeAmount: changeAmount,
+      reference: reference,
+    );
+    notifyListeners();
+  }
 }
