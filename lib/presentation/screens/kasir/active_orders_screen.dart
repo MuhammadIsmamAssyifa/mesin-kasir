@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import 'package:ikan_bakar_pos/presentation/providers/order_provider.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/hamburger_menu.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/base_scaffold.dart';
 import 'package:ikan_bakar_pos/data/models/order_model.dart';
 import 'package:ikan_bakar_pos/presentation/screens/kasir/order_detail_screen.dart';
 import 'package:ikan_bakar_pos/presentation/screens/kasir/payment_screen.dart';
@@ -20,18 +21,42 @@ class _ActiveOrdersScreenState extends State<ActiveOrdersScreen> {
   @override
   void initState() {
     super.initState();
-    _loadActiveOrders();
-  }
-
-  Future<void> _loadActiveOrders() async {
-    final orderProvider = Provider.of<OrderProvider>(context, listen: false);
-    _activeOrders = await orderProvider.getActiveOrders();
-    setState(() {
-      _isLoading = false;
+    // Gunakan WidgetsBinding untuk delay sampai build selesai
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadActiveOrders();
     });
   }
 
+  Future<void> _loadActiveOrders() async {
+    if (!mounted) return; // Pastikan widget masih mounted
+
+    final orderProvider = Provider.of<OrderProvider>(context, listen: false);
+
+    try {
+      final orders = await orderProvider.getActiveOrders();
+
+      if (mounted) {
+        setState(() {
+          _activeOrders = orders;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+      // Optional: Show error snackbar
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   void _refreshOrders() {
+    if (!mounted) return;
+
     setState(() {
       _isLoading = true;
     });
@@ -40,51 +65,76 @@ class _ActiveOrdersScreenState extends State<ActiveOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Order Aktif'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _refreshOrders,
-            tooltip: 'Refresh',
-          ),
-        ],
+    return BaseScaffold(
+      title: 'Order Aktif',
+      drawer: HamburgerMenu.kasirDrawer(context),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh, color: Colors.white),
+          onPressed: _refreshOrders,
+          tooltip: 'Refresh',
+        ),
+      ],
+      body: FutureBuilder<List<Order>>(
+        future: Provider.of<OrderProvider>(context).getActiveOrders(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+
+          final orders = snapshot.data ?? [];
+
+          if (orders.isEmpty) {
+            return const Center(child: Text('Tidak ada order aktif'));
+          }
+
+          return ListView.builder(
+            itemCount: orders.length,
+            itemBuilder: (context, index) {
+              final order = orders[index];
+              return _buildOrderCard(order);
+            },
+          );
+        },
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _activeOrders.isEmpty
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.receipt_long, size: 80, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
-                    'Tidak ada order aktif',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Semua order sudah selesai',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: () async {
-                await _loadActiveOrders();
-              },
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _activeOrders.length,
-                itemBuilder: (context, index) {
-                  final order = _activeOrders[index];
-                  return _buildOrderCard(order);
-                },
-              ),
-            ),
+      // body: _isLoading
+      //     ? const Center(child: CircularProgressIndicator())
+      //     : _activeOrders.isEmpty
+      //     ? const Center(
+      //         child: Column(
+      //           mainAxisAlignment: MainAxisAlignment.center,
+      //           children: [
+      //             Icon(Icons.receipt_long, size: 80, color: Colors.grey),
+      //             SizedBox(height: 16),
+      //             Text(
+      //               'Tidak ada order aktif',
+      //               style: TextStyle(fontSize: 18, color: Colors.grey),
+      //             ),
+      //             SizedBox(height: 8),
+      //             Text(
+      //               'Semua order sudah selesai',
+      //               style: TextStyle(color: Colors.grey),
+      //             ),
+      //           ],
+      //         ),
+      //       )
+      //     : RefreshIndicator(
+      //         onRefresh: () async {
+      //           await _loadActiveOrders();
+      //         },
+      //         child: ListView.builder(
+      //           padding: const EdgeInsets.all(16),
+      //           itemCount: _activeOrders.length,
+      //           itemBuilder: (context, index) {
+      //             final order = _activeOrders[index];
+      //             return _buildOrderCard(order);
+      //           },
+      //         ),
+      //       ),
     );
   }
 
@@ -106,6 +156,7 @@ class _ActiveOrdersScreenState extends State<ActiveOrdersScreen> {
             ),
           ).then((_) => _refreshOrders());
         },
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -259,5 +310,11 @@ class _ActiveOrdersScreenState extends State<ActiveOrdersScreen> {
       case OrderType.delivery:
         return Colors.purple;
     }
+  }
+
+  @override
+  void dispose() {
+    // Cleanup jika perlu
+    super.dispose();
   }
 }

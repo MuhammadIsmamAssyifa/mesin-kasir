@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/base_scaffold.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/hamburger_menu.dart';
 import 'package:provider/provider.dart';
 import 'package:ikan_bakar_pos/data/models/order_model.dart';
 import 'package:ikan_bakar_pos/presentation/providers/order_provider.dart';
@@ -98,15 +100,14 @@ class _OrderCreateScreenState extends State<OrderCreateScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context); // Go back to home
+              Navigator.pop(context);
+              Navigator.pop(context);
             },
             child: const Text('TUTUP'),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(context); // Close dialog
-              // Reset untuk order baru
+              Navigator.pop(context);
               Provider.of<OrderProvider>(context, listen: false).resetOrder();
               setState(() => _currentStep = 0);
             },
@@ -119,36 +120,22 @@ class _OrderCreateScreenState extends State<OrderCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: _buildStepTitle(), elevation: 0),
+    final stepTitles = ['Jenis Order', 'Pilih Menu', 'Data Pelanggan'];
+
+    return BaseScaffold(
+      title: stepTitles[_currentStep],
+      showBackButton: _currentStep > 0,
+      onBackPressed: _currentStep > 0
+          ? () {
+              setState(() {
+                _currentStep--;
+              });
+            }
+          : null,
+      drawer: HamburgerMenu.kasirDrawer(context),
+      scrollable:
+          false,
       body: _steps[_currentStep],
-    );
-  }
-
-  Widget _buildStepTitle() {
-    final titles = ['Jenis Order', 'Pilih Menu', 'Data Pelanggan'];
-
-    return Row(
-      children: [
-        Text(titles[_currentStep]),
-        const Spacer(),
-        // Step Indicator
-        Row(
-          children: List.generate(3, (index) {
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: index <= _currentStep
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.grey.shade300,
-              ),
-            );
-          }),
-        ),
-      ],
     );
   }
 }

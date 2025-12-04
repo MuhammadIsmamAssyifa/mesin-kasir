@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ikan_bakar_pos/presentation/providers/order_provider.dart';
-import 'package:ikan_bakar_pos/data/models/order_model.dart';
 import 'package:ikan_bakar_pos/data/repositories/menu_repository.dart';
 import 'package:ikan_bakar_pos/data/models/menu_model.dart';
+import 'package:ikan_bakar_pos/data/models/order_model.dart';
 
 class OrderItemsStep extends StatefulWidget {
   final Function() onNext;
@@ -18,8 +18,8 @@ class OrderItemsStep extends StatefulWidget {
 class _OrderItemsStepState extends State<OrderItemsStep> {
   final MenuRepository _menuRepository = MenuRepository();
   List<String> _categories = [];
-  List<Menu> _allMenus = [];
   Map<String, List<Menu>> _menusByCategory = {};
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -28,95 +28,117 @@ class _OrderItemsStepState extends State<OrderItemsStep> {
   }
 
   Future<void> _loadMenus() async {
-    _categories = await _menuRepository.getCategories();
-    _allMenus = await _menuRepository.getAllMenus();
+    try {
+      final categories = await _menuRepository.getCategories();
+      final allMenus = await _menuRepository.getAllMenus();
 
-    final Map<String, List<Menu>> categorized = {};
-    for (var category in _categories) {
-      categorized[category] = _allMenus
-          .where((menu) => menu.category == category)
-          .toList();
+      final Map<String, List<Menu>> categorized = {};
+      for (var category in categories) {
+        categorized[category] = allMenus
+            .where((menu) => menu.category == category)
+            .toList();
+      }
+
+      setState(() {
+        _categories = categories;
+        _menusByCategory = categorized;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
     }
-
-    setState(() {
-      _menusByCategory = categorized;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final orderProvider = Provider.of<OrderProvider>(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pilih Menu'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: widget.onBack,
-        ),
-      ),
-      body: Column(
-        children: [
-          // Selected Items Summary
-          if (orderProvider.selectedItems.isNotEmpty)
-            _buildSelectedItemsSummary(orderProvider),
-
-          // Menu List
-          Expanded(
-            child: _categories.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    itemCount: _categories.length,
-                    itemBuilder: (context, catIndex) {
-                      final category = _categories[catIndex];
-                      final menus = _menusByCategory[category] ?? [];
-
-                      return ExpansionTile(
-                        title: Text(
-                          category,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        children: menus.map((menu) {
-                          return _buildMenuItemCard(menu, orderProvider);
-                        }).toList(),
-                      );
-                    },
-                  ),
+    return Column(
+      children: [
+        // Header
+        Container(
+          padding: const EdgeInsets.all(16),
+          color: Colors.grey.shade50,
+          child: Row(
+            children: [
+              const Text(
+                'Pilih Menu',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              if (orderProvider.selectedItems.isNotEmpty)
+                Chip(
+                  label: Text('${orderProvider.selectedItems.length} item'),
+                  backgroundColor: Colors.green,
+                  labelStyle: const TextStyle(color: Colors.white),
+                ),
+            ],
           ),
+        ),
 
-          // Bottom Bar
-          _buildBottomBar(orderProvider),
-        ],
-      ),
+        // Menu List
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _categories.isEmpty
+              ? const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.restaurant_menu, size: 60, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text('Tidak ada menu tersedia'),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: _categories.length,
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1),
+                  itemBuilder: (context, catIndex) {
+                    final category = _categories[catIndex];
+                    final menus = _menusByCategory[category] ?? [];
+
+                    return _buildCategorySection(
+                      category,
+                      menus,
+                      orderProvider,
+                    );
+                  },
+                ),
+        ),
+
+        // Bottom Bar
+        _buildBottomBar(orderProvider),
+      ],
     );
   }
 
-  Widget _buildSelectedItemsSummary(OrderProvider orderProvider) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      color: Colors.grey.shade100,
-      child: Row(
-        children: [
-          const Icon(Icons.shopping_cart, size: 24),
-          const SizedBox(width: 8),
-          Text(
-            '${orderProvider.selectedItems.length} item',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const Spacer(),
-          Text(
-            'Total: Rp ${orderProvider.subtotal.toInt()}',
+  Widget _buildCategorySection(
+    String category,
+    List<Menu> menus,
+    OrderProvider orderProvider,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Text(
+            category,
             style: const TextStyle(
+              fontSize: 18,
               fontWeight: FontWeight.bold,
-              fontSize: 16,
-              color: Colors.green,
+              color: Colors.blue,
             ),
           ),
-        ],
-      ),
+        ),
+        ...menus
+            .map((menu) => _buildMenuItemCard(menu, orderProvider))
+            .toList(),
+      ],
     );
   }
 
@@ -131,47 +153,90 @@ class _OrderItemsStepState extends State<OrderItemsStep> {
         : 0;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      elevation: 1,
       child: ListTile(
-        title: Text(menu.name),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: Colors.green.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(_getMenuIcon(menu.category), color: Colors.green),
+        ),
+        title: Text(
+          menu.name,
+          style: const TextStyle(fontWeight: FontWeight.w500),
+        ),
         subtitle: Text(menu.formattedPrice),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (currentQty > 0) ...[
+        trailing: Container(
+          decoration: BoxDecoration(
+            color: currentQty > 0 ? Colors.green.shade50 : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: currentQty > 0 ? Colors.green : Colors.grey.shade300,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (currentQty > 0)
+                IconButton(
+                  icon: const Icon(Icons.remove, size: 18),
+                  color: Colors.red,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                  onPressed: () {
+                    final index = orderProvider.selectedItems.indexWhere(
+                      (item) => item['menuId'] == menu.id,
+                    );
+                    if (index >= 0) {
+                      orderProvider.updateItemQuantity(index, currentQty - 1);
+                    }
+                  },
+                ),
+
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  currentQty > 0 ? '$currentQty' : 'Tambah',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: currentQty > 0 ? Colors.green : Colors.grey,
+                  ),
+                ),
+              ),
+
               IconButton(
-                icon: const Icon(Icons.remove),
+                icon: Icon(
+                  currentQty > 0 ? Icons.add : Icons.add_circle_outline,
+                  size: 18,
+                ),
+                color: Colors.green,
+                padding: const EdgeInsets.all(4),
+                constraints: const BoxConstraints(),
                 onPressed: () {
-                  final index = orderProvider.selectedItems.indexWhere(
-                    (item) => item['menuId'] == menu.id,
-                  );
-                  if (index >= 0) {
-                    orderProvider.updateItemQuantity(index, currentQty - 1);
+                  if (currentQty == 0) {
+                    orderProvider.addItem({
+                      'menuId': menu.id,
+                      'name': menu.name,
+                      'price': menu.price,
+                      'quantity': 1,
+                      'notes': null,
+                    });
+                  } else {
+                    final index = orderProvider.selectedItems.indexWhere(
+                      (item) => item['menuId'] == menu.id,
+                    );
+                    orderProvider.updateItemQuantity(index, currentQty + 1);
                   }
                 },
               ),
-              Text('$currentQty'),
             ],
-            IconButton(
-              icon: const Icon(Icons.add),
-              onPressed: () {
-                if (currentQty == 0) {
-                  orderProvider.addItem({
-                    'menuId': menu.id,
-                    'name': menu.name,
-                    'price': menu.price,
-                    'quantity': 1,
-                    'notes': null,
-                  });
-                } else {
-                  final index = orderProvider.selectedItems.indexWhere(
-                    (item) => item['menuId'] == menu.id,
-                  );
-                  orderProvider.updateItemQuantity(index, currentQty + 1);
-                }
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -183,45 +248,110 @@ class _OrderItemsStepState extends State<OrderItemsStep> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Colors.grey.shade300)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.2),
+            blurRadius: 10,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Subtotal: Rp ${orderProvider.subtotal.toInt()}',
-                  style: const TextStyle(fontSize: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Subtotal:', style: TextStyle(fontSize: 14)),
+              Text(
+                'Rp ${orderProvider.subtotal.toInt()}',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (orderProvider.selectedOrderType == OrderType.dineIn)
-                  Text(
-                    'Service 10%: Rp ${orderProvider.serviceCharge.toInt()}',
-                    style: const TextStyle(fontSize: 14),
-                  ),
+              ),
+            ],
+          ),
+
+          if (orderProvider.selectedOrderType == OrderType.dineIn) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Service 10%:', style: TextStyle(fontSize: 14)),
                 Text(
-                  'TOTAL: Rp ${orderProvider.grandTotal.toInt()}',
+                  'Rp ${orderProvider.serviceCharge.toInt()}',
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Colors.green,
                   ),
                 ),
               ],
             ),
+          ],
+
+          const SizedBox(height: 8),
+          const Divider(),
+          const SizedBox(height: 8),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'TOTAL',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                'Rp ${orderProvider.grandTotal.toInt()}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
-          ElevatedButton(
-            onPressed: orderProvider.selectedItems.isNotEmpty
-                ? widget.onNext
-                : null,
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: orderProvider.selectedItems.isNotEmpty
+                  ? widget.onNext
+                  : null,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                backgroundColor: orderProvider.selectedItems.isNotEmpty
+                    ? Colors.green
+                    : Colors.grey,
+              ),
+              child: Text(
+                orderProvider.selectedItems.isNotEmpty
+                    ? 'LANJUT (${orderProvider.selectedItems.length} item)'
+                    : 'PILIH MENU TERLEBIH DAHULU',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
-            child: const Text('LANJUT'),
           ),
         ],
       ),
     );
+  }
+
+  IconData _getMenuIcon(String category) {
+    switch (category.toLowerCase()) {
+      case 'ikan bakar':
+        return Icons.set_meal;
+      case 'minuman':
+        return Icons.local_drink;
+      case 'tambahan':
+        return Icons.add_circle;
+      default:
+        return Icons.restaurant_menu;
+    }
   }
 }

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:ikan_bakar_pos/data/models/order_model.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/base_scaffold.dart';
+import 'package:ikan_bakar_pos/presentation/widgets/common/hamburger_menu.dart';
 import 'package:ikan_bakar_pos/presentation/providers/order_provider.dart';
 import 'package:ikan_bakar_pos/presentation/screens/admin/menu_management_screen.dart';
 import 'package:ikan_bakar_pos/presentation/screens/admin/reports_screen.dart';
 import 'package:ikan_bakar_pos/presentation/screens/admin/settings_screen.dart';
 import 'package:ikan_bakar_pos/presentation/screens/kasir/kasir_home_screen.dart';
-import 'package:ikan_bakar_pos/presentation/screens/common/printer_settings_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -65,31 +66,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final now = DateTime.now();
     final formattedDate = DateFormat('EEEE, dd MMMM yyyy').format(now);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _refreshDashboard,
-            tooltip: 'Refresh',
-          ),
-          IconButton(
-            icon: const Icon(Icons.person),
-            onPressed: () {
-              // Switch to kasir mode
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const KasirHomeScreen(),
-                ),
-              );
-            },
-            tooltip: 'Switch to Kasir',
-          ),
-        ],
-      ),
-      drawer: _buildDrawer(context),
+    return BaseScaffold(
+      title: 'Admin Dashboard',
+      drawer: HamburgerMenu.adminDrawer(context),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh, color: Colors.white),
+          onPressed: _refreshDashboard,
+          tooltip: 'Refresh',
+        ),
+        IconButton(
+          icon: const Icon(Icons.person, color: Colors.white),
+          onPressed: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const KasirHomeScreen()),
+            );
+          },
+          tooltip: 'Switch to Kasir',
+        ),
+      ],
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
@@ -158,7 +154,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
-                      childAspectRatio: 1,
+                      childAspectRatio: 0.98,
                       children: [
                         _buildStatCard(
                           icon: Icons.attach_money,
@@ -223,12 +219,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
-                      childAspectRatio: 1.3,
+                      childAspectRatio: 1.1,
                       children: [
                         _buildActionCard(
                           icon: Icons.restaurant_menu,
                           title: 'Menu',
-                          subtitle: 'Kelola menu makanan',
+                          subtitle: 'Kelola menu',
                           color: Colors.blue,
                           onTap: () {
                             Navigator.push(
@@ -326,152 +322,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 ),
               ),
             ),
-    );
-  }
-
-  Widget _buildDrawer(BuildContext context) {
-    return Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          DrawerHeader(
-            decoration: BoxDecoration(color: Theme.of(context).primaryColor),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: Colors.white,
-                  child: Icon(
-                    Icons.admin_panel_settings,
-                    size: 40,
-                    color: Colors.green,
-                  ),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Admin Mode',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Full Access',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.dashboard),
-            title: const Text('Dashboard'),
-            onTap: () {
-              Navigator.pop(context);
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.restaurant_menu),
-            title: const Text('Kelola Menu'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const MenuManagementScreen(),
-                ),
-              );
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.bar_chart),
-            title: const Text('Laporan'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ReportsScreen()),
-              );
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.payment),
-            title: const Text('Transaksi'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const KasirHomeScreen(),
-                ),
-              );
-            },
-          ),
-
-          const Divider(),
-
-          ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('Pengaturan'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
-              );
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.print),
-            title: const Text('Printer'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PrinterSettingsScreen(),
-                ),
-              );
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.backup),
-            title: const Text('Backup Data'),
-            onTap: _showBackupDialog,
-          ),
-
-          const Divider(),
-
-          ListTile(
-            leading: const Icon(Icons.person),
-            title: const Text('Switch ke Kasir'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const KasirHomeScreen(),
-                ),
-              );
-            },
-          ),
-
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Logout'),
-            onTap: () {
-              Navigator.popUntil(context, (route) => route.isFirst);
-            },
-          ),
-        ],
-      ),
     );
   }
 

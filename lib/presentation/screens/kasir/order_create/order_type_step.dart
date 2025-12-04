@@ -17,14 +17,6 @@ class OrderTypeStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Pilih Jenis Order',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 20),
-
           // Order Type Cards
           GridView.count(
             shrinkWrap: true,
